@@ -1,0 +1,53 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum PaymentStatus {
+  Pending
+  Verified
+  Rejected
+}
+
+model Student {
+  id               String   @id @default(cuid())
+  student_name     String
+  college_name     String
+  branch           String
+  mobile           String   @unique
+  email            String   @unique
+  linkedin_url     String
+  github_url       String
+  technical_skills String[]
+  created_at       DateTime @default(now())
+
+  payments         Payment[]
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  student_id     String
+  amount         Int
+  screenshot_url String
+  status         PaymentStatus @default(Pending)
+  reject_reason  String?
+  uploaded_at    DateTime      @default(now())
+  verified_at    DateTime?
+
+  student        Student       @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([student_id])
+  @@index([uploaded_at])
+}
+
+model Admin {
+  id            String @id @default(cuid())
+  email         String @unique
+  password_hash String
+}
