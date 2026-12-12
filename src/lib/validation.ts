@@ -1,9 +1,28 @@
-import { BRANCH_OPTIONS } from "@/config/program";
-
 export const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024; // 4 MB (fits under Vercel's 4.5 MB payload limit)
 export const ALLOWED_IMAGE_MIME_TYPES = ["image/jpeg", "image/png"] as const;
 export const MISSING_SCREENSHOT_ERROR =
   "Please upload your payment success screenshot to continue.";
+
+export const MAX_RESUME_BYTES = 5 * 1024 * 1024; // 5 MB
+export const ALLOWED_RESUME_MIME_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+] as const;
+export type ResumeMimeType = (typeof ALLOWED_RESUME_MIME_TYPES)[number];
+
+export const MISSING_RESUME_ERROR = "Resume upload is required.";
+export const INVALID_RESUME_FORMAT_ERROR =
+  "Invalid file format. Please upload a PDF, DOC, or DOCX file.";
+export const OVERSIZED_RESUME_ERROR =
+  "Resume file size must not exceed 5 MB.";
+
+export const DUPLICATE_FIELD_ERRORS = {
+  mobile: "This mobile number is already registered.",
+  email: "This email address is already registered.",
+  linkedin_url: "This LinkedIn profile is already registered.",
+  github_url: "This GitHub profile is already registered.",
+} as const;
 
 export interface RegistrationPayload {
   student_name: string;
@@ -17,11 +36,15 @@ export interface RegistrationPayload {
 }
 
 export type ValidationErrors = Partial<
-  Record<keyof RegistrationPayload | "screenshot", string>
+  Record<keyof RegistrationPayload | "screenshot" | "resume", string>
 >;
 
 export function normalizeMobile(raw: string): string {
-  return raw.replace(/\s+/g, "").trim();
+  const stripped = raw.trim().replace(/[\s\-()]+/g, "");
+  if (/^\+91[6-9]\d{9}$/.test(stripped)) return stripped.slice(3);
+  if (/^91[6-9]\d{9}$/.test(stripped)) return stripped.slice(2);
+  if (/^0[6-9]\d{9}$/.test(stripped)) return stripped.slice(1);
+  return stripped;
 }
 
 export function normalizeEmail(raw: string): string {
@@ -74,9 +97,43 @@ export function isValidPlatformUrl(value: string, domain: "linkedin.com" | "gith
   }
 }
 
-export function normalizePlatformUrl(value: string): string {
+export function normalizePlatformUrl(
+  value: string,
+  domain?: "linkedin.com" | "github.com"
+): string {
   const trimmed = value.trim();
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  if (!trimmed) return "";
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProtocol);
+    let host = parsed.hostname.toLowerCase();
+    if (
+      domain === "linkedin.com" ||
+      host === "linkedin.com" ||
+      host.endsWith(".linkedin.com")
+    ) {
+      host = "www.linkedin.com";
+    } else if (
+      domain === "github.com" ||
+      host === "github.com" ||
+      host.endsWith(".github.com")
+    ) {
+      host = "github.com";
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, "").toLowerCase();
+    return `https://${host}${cleanPath}`;
+  } catch {
+    return withProtocol.toLowerCase();
+  }
+}
+
+export function normalizeOptionalPlatformUrl(
+  value: string | null | undefined,
+  domain?: "linkedin.com" | "github.com"
+): string | null {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return null;
+  return normalizePlatformUrl(trimmed, domain);
 }
 
 export function validateRegistrationFields(
@@ -141,6 +198,95 @@ export function validateScreenshotMeta(
 
   if (file.size > MAX_SCREENSHOT_BYTES) {
     return "Screenshot file size must be 4 MB or less.";
+  }
+
+  return null;
+}
+
+export function validateResumeMeta(
+  file: { size: number; type: string; name: string } | null
+): string | null {
+  if (!file || file.size === 0) {
+    return MISSING_RESUME_ERROR;
+  }
+
+  const lowerName = file.name.toLowerCase();
+  const hasValidExt =
+    lowerName.endsWith(".pdf") ||
+    lowerName.endsWith(".doc") ||
+    lowerName.endsWith(".docx");
+
+  const mime = file.type.toLowerCase().trim();
+  const hasValidMime =
+    mime === "" ||
+    (ALLOWED_RESUME_MIME_TYPES as readonly string[]).includes(mime);
+
+  if (!hasValidExt || !hasValidMime) {
+    return INVALID_RESUME_FORMAT_ERROR;
+  }
+
+  if (file.size > MAX_RESUME_BYTES) {
+    return OVERSIZED_RESUME_ERROR;
+  }
+
+  return null;
+}
+
+export function detectResumeSignature(
+  buffer: Buffer,
+  filename: string
+): { mimeType: ResumeMimeType; ext: "pdf" | "doc" | "docx" } | null {
+  const lowerName = filename.toLowerCase();
+
+  // PDF: %PDF-
+  if (lowerName.endsWith(".pdf")) {
+    if (
+      buffer.length >= 5 &&
+      buffer[0] === 0x25 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x44 &&
+      buffer[3] === 0x46 &&
+      buffer[4] === 0x2d
+    ) {
+      return { mimeType: "application/pdf", ext: "pdf" };
+    }
+    return null;
+  }
+
+  // Legacy Word .doc (OLE2 CFBF): D0 CF 11 E0 A1 B1 1A E1
+  if (lowerName.endsWith(".doc")) {
+    if (
+      buffer.length >= 8 &&
+      buffer[0] === 0xd0 &&
+      buffer[1] === 0xcf &&
+      buffer[2] === 0x11 &&
+      buffer[3] === 0xe0 &&
+      buffer[4] === 0xa1 &&
+      buffer[5] === 0xb1 &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0xe1
+    ) {
+      return { mimeType: "application/msword", ext: "doc" };
+    }
+    return null;
+  }
+
+  // Modern Word .docx (ZIP/OOXML): PK\x03\x04
+  if (lowerName.endsWith(".docx")) {
+    if (
+      buffer.length >= 4 &&
+      buffer[0] === 0x50 &&
+      buffer[1] === 0x4b &&
+      buffer[2] === 0x03 &&
+      buffer[3] === 0x04
+    ) {
+      return {
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ext: "docx",
+      };
+    }
+    return null;
   }
 
   return null;

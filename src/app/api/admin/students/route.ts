@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { PaymentStatus, Prisma } from "@prisma/client";
 import { BRANCH_OPTIONS } from "@/config/program";
 import { getAdminSession } from "@/lib/auth";
-import { deletePaymentScreenshot } from "@/lib/cloudinary";
+import { deletePaymentScreenshot, deleteResume } from "@/lib/cloudinary";
 import { prisma } from "@/lib/prisma";
 
 function buildStudentWhere(params: URLSearchParams): Prisma.StudentWhereInput {
@@ -147,7 +147,10 @@ export async function DELETE(request: NextRequest) {
     const screenshotUrls = students.flatMap((s) =>
       s.payments.map((p) => p.screenshot_url)
     );
-    await Promise.all(screenshotUrls.map((url) => deletePaymentScreenshot(url)));
+    await Promise.all([
+      ...screenshotUrls.map((url) => deletePaymentScreenshot(url)),
+      ...students.map((s) => deleteResume(s.resume_url)),
+    ]);
 
     return NextResponse.json({ ok: true, deletedCount: result.count });
   } catch (error) {

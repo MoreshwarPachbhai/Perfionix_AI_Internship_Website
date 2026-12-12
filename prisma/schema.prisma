@@ -21,9 +21,11 @@ model Student {
   branch           String
   mobile           String   @unique
   email            String   @unique
-  linkedin_url     String
-  github_url       String
+  linkedin_url     String?  @unique
+  github_url       String?  @unique
   technical_skills String[]
+  resume_url       String?
+  resume_filename  String?
   created_at       DateTime @default(now())
 
   payments         Payment[]

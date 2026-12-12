@@ -7,7 +7,6 @@ import {
   Cpu,
   FolderGit2,
   GraduationCap,
-  IndianRupee,
   Laptop,
   Sparkles,
   Users,
@@ -58,7 +57,7 @@ export default function HomePage() {
           </div>
 
           <h1
-            className="bg-gradient-to-b from-white via-slate-100 to-slate-400 bg-clip-text text-4xl font-bold tracking-tight text-transparent sm:text-6xl lg:text-7xl"
+            className="mx-auto max-w-3xl bg-gradient-to-b from-white via-slate-100 to-slate-400 bg-clip-text pt-[0.04em] pb-[0.16em] text-center text-[clamp(2.2rem,5.2vw,4rem)] font-bold leading-[1.18] tracking-tight text-transparent"
             style={{ fontFamily: "var(--font-display)" }}
           >
             {PROGRAM_CONFIG.title}
@@ -104,7 +103,7 @@ export default function HomePage() {
           </p>
         </ScrollReveal>
 
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <TiltCard delay={0}>
             <div className="flex items-center justify-between">
               <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-white/[0.08] to-white/[0.02] text-slate-100">
@@ -138,24 +137,9 @@ export default function HomePage() {
           <TiltCard delay={0.12}>
             <div className="flex items-center justify-between">
               <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-white/[0.08] to-white/[0.02] text-slate-100">
-                <IndianRupee className="h-[18px] w-[18px]" strokeWidth={1.6} />
-              </div>
-              <span className="font-mono text-[11px] tracking-widest text-slate-500">03</span>
-            </div>
-            <h3 className="mt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Program Fee
-            </h3>
-            <p className="mt-1.5 text-lg font-semibold text-white">
-              {PROGRAM_CONFIG.feeDisplay}
-            </p>
-          </TiltCard>
-
-          <TiltCard delay={0.18}>
-            <div className="flex items-center justify-between">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-gradient-to-b from-white/[0.08] to-white/[0.02] text-slate-100">
                 <GraduationCap className="h-[18px] w-[18px]" strokeWidth={1.6} />
               </div>
-              <span className="font-mono text-[11px] tracking-widest text-slate-500">04</span>
+              <span className="font-mono text-[11px] tracking-widest text-slate-500">03</span>
             </div>
             <h3 className="mt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">
               Who Can Join

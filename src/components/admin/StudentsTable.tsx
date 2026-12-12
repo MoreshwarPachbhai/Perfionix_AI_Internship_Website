@@ -1,11 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, ExternalLink, Eye, Loader2, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Download, ExternalLink, Eye, FileText, Loader2, Pencil, RotateCcw, Search, Trash2 } from "lucide-react";
 import {
   DeleteStudentModal,
   type DeleteTargetSummary,
 } from "@/components/admin/DeleteStudentModal";
+import {
+  EditStudentModal,
+  type EditableStudent,
+} from "@/components/admin/EditStudentModal";
+import {
+  ResumeModal,
+  type ResumeStudentSummary,
+} from "@/components/admin/ResumeModal";
 import {
   ScreenshotModal,
   type PaymentRecordForModal,
@@ -18,9 +26,11 @@ interface StudentRow {
   branch: string;
   mobile: string;
   email: string;
-  linkedin_url: string;
-  github_url: string;
+  linkedin_url: string | null;
+  github_url: string | null;
   technical_skills: string[];
+  resume_url: string | null;
+  resume_filename: string | null;
   created_at: string;
   payments: {
     id: string;
@@ -46,6 +56,8 @@ export function StudentsTable() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedProof, setSelectedProof] = useState<PaymentRecordForModal | null>(null);
+  const [selectedResume, setSelectedResume] = useState<ResumeStudentSummary | null>(null);
+  const [editingStudent, setEditingStudent] = useState<EditableStudent | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
@@ -338,6 +350,7 @@ export function StudentsTable() {
                   <th className="px-4 py-3.5">LinkedIn</th>
                   <th className="px-4 py-3.5">GitHub</th>
                   <th className="px-4 py-3.5">Skills</th>
+                  <th className="px-4 py-3.5">Resume</th>
                   <th className="px-4 py-3.5">Payment</th>
                   <th className="px-4 py-3.5">Registered At</th>
                   <th className="px-4 py-3.5 text-right">Manage</th>
@@ -373,26 +386,34 @@ export function StudentsTable() {
                       </td>
                       <td className="px-4 py-3.5 text-slate-300">{s.email}</td>
                       <td className="px-4 py-3.5">
-                        <a
-                          href={s.linkedin_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-cyan-300 hover:underline"
-                        >
-                          <span>Profile</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        {s.linkedin_url ? (
+                          <a
+                            href={s.linkedin_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-cyan-300 hover:underline"
+                          >
+                            <span>Profile</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-slate-500">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3.5">
-                        <a
-                          href={s.github_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-cyan-300 hover:underline"
-                        >
-                          <span>Repo</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        {s.github_url ? (
+                          <a
+                            href={s.github_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-cyan-300 hover:underline"
+                          >
+                            <span>Repo</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-slate-500">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex max-w-[190px] flex-wrap gap-1">
@@ -405,6 +426,42 @@ export function StudentsTable() {
                             </span>
                           ))}
                         </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {s.resume_url ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedResume({
+                                  id: s.id,
+                                  student_name: s.student_name,
+                                  email: s.email,
+                                  mobile: s.mobile,
+                                  college_name: s.college_name,
+                                  branch: s.branch,
+                                  resume_url: s.resume_url!,
+                                  resume_filename: s.resume_filename,
+                                })
+                              }
+                              title={s.resume_filename || "View resume"}
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-cyan-200 hover:border-cyan-400/50 hover:text-cyan-100"
+                            >
+                              <FileText className="h-3 w-3" />
+                              <span>View</span>
+                            </button>
+                            <a
+                              href={`/api/admin/students/${s.id}/resume?download=1`}
+                              title={`Download ${s.resume_filename || "resume"}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[11px] text-amber-200 hover:bg-amber-400/20"
+                            >
+                              <Download className="h-3 w-3" />
+                              <span>Download</span>
+                            </a>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-500">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3.5">
                         {latestPayment ? (
@@ -451,15 +508,38 @@ export function StudentsTable() {
                         {new Date(s.created_at).toLocaleString()}
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => promptSingleDelete(s)}
-                          title="Unenroll and permanently delete student"
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span>Delete</span>
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingStudent({
+                                id: s.id,
+                                student_name: s.student_name,
+                                college_name: s.college_name,
+                                branch: s.branch,
+                                mobile: s.mobile,
+                                email: s.email,
+                                linkedin_url: s.linkedin_url,
+                                github_url: s.github_url,
+                                technical_skills: s.technical_skills,
+                              })
+                            }
+                            title="Edit student details"
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-amber-300/40 hover:text-amber-200"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => promptSingleDelete(s)}
+                            title="Unenroll and permanently delete student"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -508,6 +588,17 @@ export function StudentsTable() {
             college: p.student.college_name,
           });
         }}
+      />
+
+      <ResumeModal
+        student={selectedResume}
+        onClose={() => setSelectedResume(null)}
+      />
+
+      <EditStudentModal
+        student={editingStudent}
+        onClose={() => setEditingStudent(null)}
+        onSaved={fetchStudents}
       />
 
       <DeleteStudentModal

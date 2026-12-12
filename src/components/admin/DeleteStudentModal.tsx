@@ -44,7 +44,7 @@ export function DeleteStudentModal({
                 : "Unenroll & Delete Student?"}
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              This permanently removes the student{isBulk ? "s" : ""}, all linked payment records, and uploaded payment screenshot{isBulk ? "s" : ""} from the database. This action cannot be undone.
+              This permanently removes the student{isBulk ? "s" : ""}, all linked payment records, uploaded resume{isBulk ? "s" : ""}, and payment screenshot{isBulk ? "s" : ""} from the database. This action cannot be undone.
             </p>
           </div>
         </div>
